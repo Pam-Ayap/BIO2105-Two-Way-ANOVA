@@ -1,0 +1,290 @@
+---
+title: "Two-Way ANOVA: ToothGrowth Dataset"
+author: "Princess Amberlin Mae R. Ayap"
+date: "`r Sys.Date()`"
+output:
+  pdf_document:
+    toc: true
+    number_sections: true
+  html_document:
+    toc: true
+    number_sections: true
+---
+# Introduction and Research Problem
+
+## Research Problem
+
+This study aims to determine whether tooth length in guinea pigs differs according to the type of vitamin C supplement and the dose administered. It also examines whether the effect of supplement type changes depending on the dose.
+
+## Dataset Description
+
+The ToothGrowth dataset contains observations from 60 guinea pigs. The animals received vitamin C through either orange juice (OJ) or ascorbic acid (VC), at three different dose levels: 0.5, 1.0, and 2.0 mg/day.
+
+The dependent variable is tooth length (len). The two independent variables are supplement type (supp) and dose (dose).
+
+
+# Data Importation and Preparation
+
+```{r}
+# Load the dataset
+data("ToothGrowth", package = "datasets")
+
+# View the first six observations
+head(ToothGrowth)
+
+# Check the structure
+str(ToothGrowth)
+
+# View summary statistics
+summary(ToothGrowth)
+
+# Check the number of rows and columns
+dim(ToothGrowth)
+```
+
+# Data Cleaning and Preparation
+
+```{r}
+# Check for missing values
+colSums(is.na(ToothGrowth))
+
+# Convert supplement type into a factor
+ToothGrowth$supp <- as.factor(ToothGrowth$supp)
+
+# Convert dose into a factor
+ToothGrowth$dose <- as.factor(ToothGrowth$dose)
+
+# Check the updated structure
+str(ToothGrowth)
+
+# Frequency table for supplement and dose
+table(ToothGrowth$supp, ToothGrowth$dose)
+
+# Total number of observations
+nrow(ToothGrowth)
+```
+
+# Descriptive Statistics
+
+The descriptive statistics were used to summarize tooth length according to supplement type and dose.
+
+```{r}
+# Calculate descriptive statistics for each group
+group_stats <- aggregate(
+  len ~ supp + dose,
+  data = ToothGrowth,
+  FUN = function(x) c(
+    N = length(x),
+    Mean = mean(x),
+    SD = sd(x)
+  )
+)
+
+# Convert the results into a clean table
+group_stats <- data.frame(
+  supp = group_stats$supp,
+  dose = group_stats$dose,
+  N = group_stats$len[, "N"],
+  Mean = group_stats$len[, "Mean"],
+  SD = group_stats$len[, "SD"]
+)
+
+# Round mean and standard deviation to two decimal places
+group_stats$Mean <- round(group_stats$Mean, 2)
+group_stats$SD <- round(group_stats$SD, 2)
+
+group_stats
+```
+The results show that tooth length generally increased as the dose increased for both supplement types. At doses of 0.5 and 1.0 mg/day, the OJ group had higher average tooth lengths than the VC group. However, at 2.0 mg/day, both groups had nearly the same average tooth length.
+
+# Graphical Presentation
+
+The following graphs show the distribution of tooth length across the different supplement and dose groups. An interaction plot is also included to compare the changes in mean tooth length between the two supplement types.
+
+## Boxplot
+
+```{r}
+boxplot(
+  len ~ supp * dose,
+  data = ToothGrowth,
+  main = "Tooth Length by Supplement and Dose",
+  xlab = "Supplement and Dose",
+  ylab = "Tooth Length",
+  col = c("lightblue", "lightpink")
+)
+```
+
+## Interaction Plot
+
+```{r}
+# Interaction plot
+interaction.plot(
+  x.factor = ToothGrowth$dose,
+  trace.factor = ToothGrowth$supp,
+  response = ToothGrowth$len,
+  fun = mean,
+  type = "b",
+  pch = c(16, 17),
+  col = c("blue", "red"),
+  lty = 1,
+  trace.label = "Supplement",
+  xlab = "Dose (mg/day)",
+  ylab = "Mean Tooth Length",
+  main = "Interaction Between Supplement and Dose",
+  legend = TRUE
+)
+```
+
+# Assumption Testing
+
+Before conducting the Two-Way ANOVA, the assumptions of independence, normality, and homogeneity of variances were examined.
+```{r}
+# Fit the Two-Way ANOVA model
+anova_model <- aov(len ~ supp * dose, data = ToothGrowth)
+
+# Obtain model residuals
+model_residuals <- residuals(anova_model)
+
+# View the ANOVA model
+summary(anova_model)
+```
+The independence of observations was assumed because each guinea pig was treated as a separate subject. This assumption depends on the study design and cannot be directly tested using the residuals.
+
+## Normality Test
+
+The Shapiro-Wilk test was used to determine whether the model residuals were approximately normally distributed.
+
+```{r}
+# Shapiro-Wilk normality test
+shapiro.test(model_residuals)
+
+# Q-Q plot
+qqnorm(model_residuals,
+       main = "Q-Q Plot of ANOVA Residuals")
+
+qqline(model_residuals, col = "red")
+```
+The Shapiro-Wilk test showed a p-value of 0.6694, which is greater than 0.05. This indicates that there is no significant evidence that the residuals deviate from normality. Therefore, the normality assumption was met.
+
+## Homogeneity of Variances
+
+Levene's test was used to determine whether the variances were equal across the six supplement and dose groups.
+
+```{r}
+# Load car package
+library(car)
+
+# Create the six treatment groups
+ToothGrowth$group <- interaction(ToothGrowth$supp, ToothGrowth$dose)
+
+# Perform Levene's test
+leveneTest(len ~ group, data = ToothGrowth)
+```
+Levene's test resulted in a p-value of 0.1484, which is greater than 0.05. This indicates that there is no significant difference in variances among the six groups. Therefore, the homogeneity of variances assumption was met.
+
+## Outlier Checking
+
+Standardized residuals were examined to identify possible extreme observations.
+
+```{r}
+# Calculate standardized residuals
+standardized_residuals <- rstandard(anova_model)
+
+# Identify observations with absolute standardized residuals greater than 3
+which(abs(standardized_residuals) > 3)
+
+# Display standardized residuals
+standardized_residuals
+```
+No observations had standardized residuals greater than 3 or less than -3. This indicates that there were no extreme outliers based on the standardized residuals.
+
+# Two-Way ANOVA Results
+
+The two-way ANOVA was conducted using the aov() function in R. Type I sums of squares were used. Since the dataset has a balanced design, with equal observations in each supplement and dose combination, this approach is appropriate.
+```{r}
+# Display the Two-Way ANOVA results
+anova_results <- summary(anova_model)
+anova_results
+```
+The results showed a significant effect of supplement type on tooth length, F(1, 54) = 15.572, p = 0.000231. Dose also had a significant effect, F(2, 54) = 92.000, p less than 0.001. The interaction between supplement type and dose was also significant, F(2, 54) = 4.107, p = 0.021860. This suggests that the effect of supplement type on tooth length depends on the dose administered.
+
+# Simple Effects Analysis
+
+Since the interaction between supplement type and dose was significant, simple effects comparisons were performed to determine which groups differed significantly.
+```{r}
+# Install emmeans if it is not yet installed
+# install.packages("emmeans")
+
+library(emmeans)
+
+# Compare supplement types at each dose
+supplement_comparison <- pairs(
+  emmeans(anova_model, ~ supp | dose),
+  adjust = "holm"
+)
+
+supplement_comparison
+
+# Compare doses within each supplement type
+dose_comparison <- pairs(
+  emmeans(anova_model, ~ dose | supp),
+  adjust = "holm"
+)
+
+dose_comparison
+```
+Supplement comparisons:
+
+The results showed that at 0.5 mg/day, the OJ group had significantly greater tooth length than the VC group (p = 0.0021). The same result was observed at 1.0 mg/day (p = 0.0006). However, at 2.0 mg/day, there was no significant difference between the two supplement types (p = 0.9609).
+
+Dose comparisons:
+
+For the OJ group, tooth length was significantly different across all dose comparisons. The difference between 1.0 and 2.0 mg/day was smaller but remained statistically significant (p = 0.0434).
+
+For the VC group, all three dose comparisons were also statistically significant. Tooth length increased as the dose increased.
+
+# Effect Size Analysis
+
+Partial eta squared was calculated to determine the effect size of supplement type, dose, and their interaction.
+
+```{r}
+# Calculate partial eta squared for each ANOVA effect
+anova_table <- anova(anova_model)
+
+# Extract sums of squares
+ss_supp <- anova_table["supp", "Sum Sq"]
+ss_dose <- anova_table["dose", "Sum Sq"]
+ss_interaction <- anova_table["supp:dose", "Sum Sq"]
+ss_error <- anova_table["Residuals", "Sum Sq"]
+
+# Calculate partial eta squared
+partial_eta_squared <- data.frame(
+  Effect = c("Supplement", "Dose", "Supplement x Dose"),
+  Partial_Eta_Squared = c(
+    ss_supp / (ss_supp + ss_error),
+    ss_dose / (ss_dose + ss_error),
+    ss_interaction / (ss_interaction + ss_error)
+  )
+)
+
+# Round to three decimal places
+partial_eta_squared$Partial_Eta_Squared <- round(
+  partial_eta_squared$Partial_Eta_Squared, 3
+)
+
+# Display the results
+partial_eta_squared
+```
+The results show that dose had the largest effect on tooth length, with a partial eta squared of 0.773. Supplement type had a partial eta squared of 0.224, while the interaction between supplement and dose had 0.132. This indicates that dose contributed the largest effect among the three ANOVA effects.
+
+# Overall Statistical Interpretation and Conclusion
+
+The two-way ANOVA showed that supplement type and dose had significant effects on tooth length. Their interaction was also statistically significant, indicating that the effect of supplement type depended on the dose administered.
+
+The simple effects analysis showed that the OJ group had significantly greater tooth length than the VC group at 0.5 mg/day and 1.0 mg/day. However, there was no significant difference between the two supplements at 2.0 mg/day. Tooth length also increased significantly across doses for both supplement types.
+
+Among the three ANOVA effects, dose had the largest effect size (partial eta squared = 0.773), followed by supplement type (partial eta squared = 0.224) and their interaction (partial eta squared = 0.132).
+
+In conclusion, both supplement type and dose are related to tooth growth in guinea pigs. However, the effect of supplement type varies depending on the dose. These findings suggest that dose is an important factor in tooth length, while the differences between supplements are more noticeable at lower doses.
+
+Although the results were statistically significant, statistical significance does not automatically mean that the differences are biologically important. The practical importance of these differences should also be considered in the context of tooth growth.
